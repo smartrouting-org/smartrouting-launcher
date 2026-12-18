@@ -1,0 +1,12 @@
+autoInstallPeers: true
+allowBuilds:
+  nx: true
+  '@parcel/watcher': false
+  unrs-resolver: false
+  '@nestjs/core': false
+  '@scarf/scarf': false
+  protobufjs: true
+  prisma: true
+  '@prisma/client': true
+  '@prisma/engines': true
+  bcrypt: true

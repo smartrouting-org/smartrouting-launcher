@@ -1,0 +1,12 @@
+[submodule "customers-ms"]
+	path = apps/customers-ms
+	url = https://github.com/smartrouting-org/customers-ms.git
+	branch = main
+[submodule "payments-ms"]
+	path = apps/payments-ms
+	url = https://github.com/smartrouting-org/payments-ms.git
+	branch = main
+[submodule "tenants-ms"]
+	path = apps/tenants-ms
+	url = https://github.com/smartrouting-org/tenants-ms.git
+	branch = main

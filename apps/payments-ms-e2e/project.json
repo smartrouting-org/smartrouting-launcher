@@ -1,0 +1,16 @@
+{
+  "name": "payments-ms-e2e",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "implicitDependencies": ["payments-ms"],
+  "targets": {
+    "e2e": {
+      "command": "jest --passWithNoTests",
+      "outputs": ["{workspaceRoot}/coverage/{e2eProjectRoot}"],
+      "dependsOn": ["payments-ms:build", "payments-ms:serve"],
+      "options": {
+        "cwd": "apps/payments-ms-e2e"
+      }
+    }
+  }
+}

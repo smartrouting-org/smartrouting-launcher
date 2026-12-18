@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "files": {
+    "src/index.ts": "53eaba3cdb5643c12d33a7a6b9f2cbbb0b6e37f68b69cbf491990b300c23378d",
+    "src/lib/contracts.ts": "a0b63691abb408b3a86078450f5af17c69eabda8202a1853e42f5450ab4da154",
+    "src/lib/lifecycle.ts": "4d3bc083c3b8dd6be5720b9b3adc7acaaec44173c503a633016f595ce3fff146",
+    "src/lib/resilience-engine.ts": "c075b6b4f18370564c286026aee967174309024e6f8597fc8ed95866b3c991de"
+  }
+}

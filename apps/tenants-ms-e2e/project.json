@@ -1,0 +1,16 @@
+{
+  "name": "tenants-ms-e2e",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "implicitDependencies": ["tenants-ms"],
+  "targets": {
+    "e2e": {
+      "command": "jest --passWithNoTests",
+      "outputs": ["{workspaceRoot}/coverage/{e2eProjectRoot}"],
+      "dependsOn": ["tenants-ms:build", "tenants-ms:serve"],
+      "options": {
+        "cwd": "apps/tenants-ms-e2e"
+      }
+    }
+  }
+}

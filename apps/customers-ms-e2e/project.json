@@ -1,0 +1,16 @@
+{
+  "name": "customers-ms-e2e",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "implicitDependencies": ["customers-ms"],
+  "targets": {
+    "e2e": {
+      "command": "jest --passWithNoTests",
+      "outputs": ["{workspaceRoot}/coverage/{e2eProjectRoot}"],
+      "dependsOn": ["customers-ms:build", "customers-ms:serve"],
+      "options": {
+        "cwd": "apps/customers-ms-e2e"
+      }
+    }
+  }
+}

@@ -1,0 +1,218 @@
+# Infraestructura local. Iniciar: docker compose -f docker-compose.infra.yml up -d
+
+services:
+  lgtm:
+    image: grafana/otel-lgtm:0.29.0
+    restart: unless-stopped
+    ports:
+      - ${LGTM_GRAFANA_PORT:-3001}:3000
+      - ${LGTM_OTLP_GRPC_PORT:-4317}:4317
+      - ${LGTM_OTLP_HTTP_PORT:-4318}:4318
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    depends_on:
+      node-exporter:
+        condition: service_healthy
+      database-metrics:
+        condition: service_started
+      redis-exporter:
+        condition: service_started
+      kafka-exporter:
+        condition: service_started
+    volumes:
+      - lgtm-data:/data
+      - ./infra/observability/prometheus.yml:/otel-lgtm/prometheus.yaml:ro
+      - ./infra/observability/grafana/provider.yml:/otel-lgtm/grafana/conf/provisioning/dashboards/infrastructure.yaml:ro
+      - ./infra/observability/grafana/infrastructure.json:/otel-lgtm/dashboards/infrastructure.json:ro
+      - ./infra/observability/grafana/database.json:/otel-lgtm/dashboards/database.json:ro
+      - ./infra/observability/grafana/redis.json:/otel-lgtm/dashboards/redis.json:ro
+      - ./infra/observability/grafana/kafka.json:/otel-lgtm/dashboards/kafka.json:ro
+      - ./infra/observability/tenants/tenants-ms/grafana:/otel-lgtm/tenants/tenants-ms:ro
+      - ./infra/observability/tenants/tenants-ms/grafana/provider.yml:/otel-lgtm/grafana/conf/provisioning/dashboards/tenant-tenants-ms.yaml:ro
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    expose:
+      - '9100'
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --web.listen-address=:9100
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/containers/storage/.+)($|/)
+    volumes:
+      - /:/host:ro
+    healthcheck:
+      test:
+        - 'CMD'
+        - 'wget'
+        - '-q'
+        - '-O'
+        - '/dev/null'
+        - 'http://127.0.0.1:9100/metrics'
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+  database-metrics:
+    build:
+      context: ./infra/observability/database
+    restart: unless-stopped
+    expose:
+      - '9400'
+    environment:
+      DB_ENGINE: mysql
+      DB_HOST: mysql
+      DB_NAME: ${MYSQL_DATABASE}
+      DB_USER: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    depends_on:
+      mysql:
+        condition: service_healthy
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.74.0
+    restart: unless-stopped
+    expose:
+      - '9121'
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.9.0
+    restart: unless-stopped
+    expose:
+      - '9308'
+    command:
+      - --kafka.server=kafka:29092
+      - --kafka.version=3.8.0
+      - --offset.show-all
+      - --web.listen-address=:9308
+    depends_on:
+      kafka:
+        condition: service_healthy
+  mysql:
+    image: mysql:8.4.6
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    ports:
+      - 127.0.0.1:${MYSQL_PORT:-3306}:3306
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./infra/database/mysql-init.sql:/docker-entrypoint-initdb.d/01-users.sql:ro
+    healthcheck:
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+      test:
+        - 'CMD-SHELL'
+        - 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER" -D "$$MYSQL_DATABASE" -e "SELECT 1"'
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    ports:
+      - ${REDIS_PORT:-6379}:6379
+    command:
+      - redis-server
+      - --appendonly
+      - yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test:
+        - 'CMD-SHELL'
+        - 'redis-cli ping | grep -qx PONG'
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+  kafka:
+    image: confluentinc/cp-kafka:7.8.11
+    hostname: kafka
+    restart: unless-stopped
+    ports:
+      - ${KAFKA_PORT:-9092}:9092
+    environment:
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID:-MkU3OEVBNTcwNTJENDM2Qk}
+      KAFKA_NODE_ID: '1'
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:9092,CONTROLLER://0.0.0.0:29093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://${KAFKA_ADVERTISED_HOST:-localhost}:${KAFKA_PORT:-9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: '1'
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: '1'
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: '1'
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: '0'
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+      KAFKA_NUM_PARTITIONS: '1'
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test:
+        - 'CMD'
+        - 'kafka-topics'
+        - '--bootstrap-server'
+        - 'localhost:29092'
+        - '--list'
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 40s
+  kafka-topics-init:
+    image: confluentinc/cp-kafka:7.8.11
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: no
+    entrypoint:
+      - /bin/bash
+      - -ec
+    command:
+      - |-
+        printf '%s\n' 'request.timeout.ms=10000' 'default.api.timeout.ms=45000' 'socket.connection.setup.timeout.ms=10000' 'socket.connection.setup.timeout.max.ms=10000' 'retries=2' > /tmp/kafka-admin.properties
+        echo 'Kafka: creando/verificando tópico payments.transaction.events.v1'
+        kafka-topics --bootstrap-server kafka:29092 --command-config /tmp/kafka-admin.properties --create --if-not-exists --topic 'payments.transaction.events.v1' --partitions 1 --replication-factor 1 || { echo 'Kafka: falló el tópico payments.transaction.events.v1; revisa los logs del broker' >&2; exit 1; }
+        echo 'Kafka: tópico payments.transaction.events.v1 disponible'
+        echo 'Kafka: creando/verificando tópico payments.transaction.commands.v1'
+        kafka-topics --bootstrap-server kafka:29092 --command-config /tmp/kafka-admin.properties --create --if-not-exists --topic 'payments.transaction.commands.v1' --partitions 1 --replication-factor 1 || { echo 'Kafka: falló el tópico payments.transaction.commands.v1; revisa los logs del broker' >&2; exit 1; }
+        echo 'Kafka: tópico payments.transaction.commands.v1 disponible'
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    restart: unless-stopped
+    ports:
+      - ${KAFKA_UI_PORT:-8082}:8080
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      DYNAMIC_CONFIG_ENABLED: 'false'
+    healthcheck:
+      test:
+        - 'CMD'
+        - 'wget'
+        - '-q'
+        - '-O'
+        - '/dev/null'
+        - 'http://127.0.0.1:8080/actuator/health'
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+volumes:
+  lgtm-data: {}
+  mysql-data: {}
+  redis-data: {}
+  kafka-data: {}

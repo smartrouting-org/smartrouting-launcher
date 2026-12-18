@@ -1,0 +1,89 @@
+services:
+  payments-ms:
+    build:
+      context: .
+      dockerfile: apps/payments-ms/Dockerfile
+    restart: unless-stopped
+    init: true
+    volumes:
+      - ./apps/payments-ms/src:/usr/src/app/apps/payments-ms/src
+    command: pnpm exec nx serve payments-ms --host=0.0.0.0 --inspect
+    ports:
+      - 127.0.0.1:${APP_PORT:-3000}:3000
+      - 127.0.0.1:${APP_DEBUG_PORT:-9229}:9229
+    env_file:
+      - path: apps/payments-ms/.env.development
+        format: raw
+    depends_on:
+      lgtm:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - 'CMD'
+        - 'node'
+        - '-e'
+        - "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+  customers-ms:
+    build:
+      context: .
+      dockerfile: apps/customers-ms/Dockerfile
+    restart: unless-stopped
+    init: true
+    volumes:
+      - ./apps/customers-ms/src:/usr/src/app/apps/customers-ms/src
+    command: pnpm exec nx serve customers-ms --host=0.0.0.0 --inspect
+    ports:
+      - 127.0.0.1:${CUSTOMERS_PORT:-3002}:3000
+      - 127.0.0.1:${CUSTOMERS_DEBUG_PORT:-9230}:9229
+    env_file:
+      - path: apps/customers-ms/.env.development
+        format: raw
+    depends_on:
+      lgtm:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - 'CMD'
+        - 'node'
+        - '-e'
+        - "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(async r=>process.exit(r.ok&&(await r.json()).status==='ok'?0:1)).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+  tenants-ms:
+    build:
+      context: .
+      dockerfile: apps/tenants-ms/Dockerfile
+    restart: unless-stopped
+    init: true
+    volumes:
+      - ./apps/tenants-ms/src:/usr/src/app/apps/tenants-ms/src
+    command: pnpm exec nx serve tenants-ms --host=0.0.0.0 --inspect
+    env_file:
+      - path: apps/tenants-ms/.env.development
+        format: raw
+    depends_on:
+      lgtm:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+    ports:
+      - 127.0.0.1:${TENANTS_MS_PORT:-5000}:5000
+      - 127.0.0.1:${TENANTS_MS_DEBUG_PORT:-9231}:9229

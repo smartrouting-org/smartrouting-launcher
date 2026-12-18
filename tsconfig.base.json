@@ -1,0 +1,25 @@
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "rootDir": ".",
+    "sourceMap": true,
+    "declaration": false,
+    "moduleResolution": "bundler",
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "importHelpers": true,
+    "target": "es2015",
+    "module": "esnext",
+    "lib": ["es2020", "dom"],
+    "skipLibCheck": true,
+    "skipDefaultLibCheck": true,
+    "strict": false,
+    "paths": {
+      "@shared/nestjs": ["./libs/nestjs/src/index.ts"],
+      "@shared/redis": ["./libs/redis/src/index.ts"],
+      "@shared/kafka": ["./libs/kafka/src/index.ts"],
+      "@shared/resilience": ["./libs/resilience/src/index.ts"]
+    }
+  },
+  "exclude": ["node_modules", "tmp"]
+}

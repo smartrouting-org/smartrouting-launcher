@@ -1,0 +1,6 @@
+export { KafkaModule } from './kafka.module.js'
+export type { KafkaModuleOptions, KafkaModuleAsyncOptions } from './lib/kafka.js'
+export { EVENT_PUBLISHER } from './application/ports/event-publisher.js'
+export type { EventPublisher, OutgoingEvent } from './application/ports/event-publisher.js'
+export { EVENT_SUBSCRIBER } from './application/ports/event-subscriber.js'
+export type { EventSubscriber, EventHandler, IncomingEvent } from './application/ports/event-subscriber.js'

@@ -1,0 +1,961 @@
+{
+  "uid": "kafka-95d6c93aef1b50169f7a3e84",
+  "title": "Kafka",
+  "description": "Estado del clúster, tópicos y grupos consumidores de Kafka para payments-ms.",
+  "tags": ["kafka", "payments-ms"],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "timezone": "browser",
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "instance",
+        "label": "Exporter",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(up{job=\"kafka-exporter\",microservice=\"payments-ms\"}, instance)",
+          "refId": "instance"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false
+      },
+      {
+        "name": "topic",
+        "label": "Tópico",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(kafka_topic_partitions{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\"}, topic)",
+          "refId": "topic"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "consumergroup",
+        "label": "Grupo consumidor",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(kafka_consumergroup_members{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\"}, consumergroup)",
+          "refId": "consumergroup"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Disponibilidad del exporter",
+      "type": "stat",
+      "description": "1: Prometheus puede consultar el exporter. Revisa también brokers y logs para detectar errores de recolección parciales.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "Sin datos",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Brokers del clúster",
+      "type": "stat",
+      "description": "Número de brokers descubiertos por el exporter. La infraestructura local genera un broker KRaft.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kafka_brokers{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Tópicos seleccionados",
+      "type": "stat",
+      "description": "Cantidad de tópicos según el filtro. Incluye tópicos internos si se seleccionan.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count by (instance) (kafka_topic_partitions{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\"})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Particiones seleccionadas",
+      "type": "stat",
+      "description": "Total de particiones en los tópicos seleccionados.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (instance) (kafka_topic_partitions{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\"})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Particiones por tópico",
+      "type": "timeseries",
+      "description": "Distribución de particiones entre tópicos.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kafka_topic_partitions{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Particiones con replicación insuficiente",
+      "type": "timeseries",
+      "description": "Particiones con menos réplicas sincronizadas que las configuradas. Cero no implica alta disponibilidad con replication-factor=1.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (instance, topic) (kafka_topic_partition_under_replicated_partition{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\"})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Réplicas sincronizadas por partición",
+      "type": "timeseries",
+      "description": "Tamaño del ISR por tópico y partición.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kafka_topic_partition_in_sync_replica{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "title": "Réplicas configuradas por partición",
+      "type": "timeseries",
+      "description": "Factor de replicación por partición; la configuración local utiliza 1.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kafka_topic_partition_replicas{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "title": "Particiones sin líder",
+      "type": "timeseries",
+      "description": "Particiones cuyo líder no está disponible (id negativo). Un broker con id 0 es válido.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (instance, topic) (kafka_topic_partition_leader{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\"} < bool 0)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "title": "Líder preferido por partición",
+      "type": "timeseries",
+      "description": "1: el líder es la primera réplica asignada; 0: no es el preferido.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kafka_topic_partition_leader_is_preferred{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "title": "Avance de offsets de producción por tópico",
+      "type": "timeseries",
+      "description": "Estimación de offsets/s a partir del log-end offset (gauge). Puede incluir registros de control; no equivale a mensajes de negocio ni bytes/s.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (instance, topic) (clamp_min(deriv(kafka_topic_partition_current_offset{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\"}[$__rate_interval]), 0))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "title": "Rango de offsets retenidos por tópico",
+      "type": "timeseries",
+      "description": "Log-end menos oldest offset. No es un conteo exacto de mensajes: compactación y transacciones pueden dejar huecos.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (instance, topic) (clamp_min(kafka_topic_partition_current_offset{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\"} - kafka_topic_partition_oldest_offset{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\"}, 0))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "title": "Lag por grupo y tópico",
+      "type": "timeseries",
+      "description": "Retraso aproximado en offsets respecto al commit del grupo. Excluye particiones sin offset confirmado.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (instance, consumergroup, topic) ((kafka_consumergroup_lag{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\",consumergroup=~\"${consumergroup:regex}\"} >= 0) and (kafka_consumergroup_current_offset{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\",consumergroup=~\"${consumergroup:regex}\"} >= 0))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "title": "Lag por partición",
+      "type": "timeseries",
+      "description": "Permite detectar particiones rezagadas. Sin commit válido no se muestra un lag inventado.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(kafka_consumergroup_lag{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\",consumergroup=~\"${consumergroup:regex}\"} >= 0) and (kafka_consumergroup_current_offset{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\",consumergroup=~\"${consumergroup:regex}\"} >= 0)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "title": "Mayor lag de una partición por grupo",
+      "type": "timeseries",
+      "description": "Mayor retraso entre las particiones seleccionadas para cada grupo.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (instance, consumergroup) ((kafka_consumergroup_lag{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\",consumergroup=~\"${consumergroup:regex}\"} >= 0) and (kafka_consumergroup_current_offset{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\",consumergroup=~\"${consumergroup:regex}\"} >= 0))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "title": "Miembros por grupo consumidor",
+      "type": "timeseries",
+      "description": "Miembros activos del grupo. Este panel depende del filtro de grupo, no del filtro de tópico.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kafka_consumergroup_members{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",consumergroup=~\"${consumergroup:regex}\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "title": "Avance de offsets confirmados por grupo",
+      "type": "timeseries",
+      "description": "Estimación de offsets confirmados/s. No mide el procesamiento real: depende de commits, resets y transacciones. Excluye ventanas con offsets sin inicializar.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 64,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (instance, consumergroup, topic) (clamp_min(deriv(kafka_consumergroup_current_offset{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\",consumergroup=~\"${consumergroup:regex}\"}[$__rate_interval]), 0) and (kafka_consumergroup_current_offset{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\",consumergroup=~\"${consumergroup:regex}\"} >= 0) and (min_over_time(kafka_consumergroup_current_offset{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\",consumergroup=~\"${consumergroup:regex}\"}[$__rate_interval]) >= 0))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "title": "Offset confirmado por partición",
+      "type": "timeseries",
+      "description": "Último offset confirmado del grupo; los valores -1 (sin commit) no se muestran.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 64,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kafka_consumergroup_current_offset{job=\"kafka-exporter\",microservice=\"payments-ms\",instance=~\"$instance\",topic=~\"${topic:regex}\",consumergroup=~\"${consumergroup:regex}\"} >= 0",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{consumergroup}} {{topic}} {{partition}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    }
+  ]
+}

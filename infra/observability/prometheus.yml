@@ -1,0 +1,77 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  scrape_native_histograms: true
+otlp:
+  keep_identifying_resource_attributes: true
+  promote_resource_attributes:
+    - service.instance.id
+    - service.name
+    - service.namespace
+    - service.version
+    - microservice
+    - cloud.availability_zone
+    - cloud.region
+    - container.name
+    - deployment.environment
+    - deployment.environment.name
+    - k8s.cluster.name
+    - k8s.container.name
+    - k8s.cronjob.name
+    - k8s.daemonset.name
+    - k8s.deployment.name
+    - k8s.job.name
+    - k8s.namespace.name
+    - k8s.node.name
+    - k8s.pod.name
+    - k8s.replicaset.name
+    - k8s.statefulset.name
+    - host.name
+    - postgresql.database.name
+    - postgresql.schema.name
+    - postgresql.table.name
+    - postgresql.index.name
+    - database
+    - kafka.cluster.alias
+storage:
+  tsdb:
+    out_of_order_time_window: 10m
+scrape_configs:
+  - job_name: node-exporter
+    static_configs:
+      - targets: &a1
+          - node-exporter:9100
+        labels:
+          microservice: payments-ms
+      - targets: *a1
+        labels:
+          microservice: tenants-ms
+  - job_name: database-metrics
+    static_configs:
+      - targets:
+          - database-metrics:9400
+        labels:
+          microservice: payments-ms
+          engine: mysql
+  - job_name: redis-exporter
+    static_configs:
+      - targets:
+          - redis-exporter:9121
+        labels:
+          microservice: payments-ms
+  - job_name: kafka-exporter
+    static_configs:
+      - targets:
+          - kafka-exporter:9308
+        labels:
+          microservice: payments-ms
+  - job_name: tenants-ms-app
+    metrics_path: /metrics
+    honor_labels: true
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    static_configs:
+      - targets:
+          - host.docker.internal:5000
+        labels:
+          microservice: tenants-ms
